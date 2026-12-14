@@ -91,6 +91,10 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const iconPreviewRef = useRef<string | null>(null);
+  const currentRef = useRef<AdminApp | null>(app);
+  /** Set once a create succeeds: the page was never told this app's id. */
+  const createdHereRef = useRef(false);
+  const mountedRef = useRef(true);
 
   const departments = useAsync(() => adminApi.departments(), []);
   const users = useAsync(
@@ -116,12 +120,13 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   }
 
   // A drawer can close mid-upload; never leave an object URL behind.
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       if (iconPreviewRef.current) URL.revokeObjectURL(iconPreviewRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const categoryOptions = useMemo(() => {
     const found = new Set<string>();
@@ -134,18 +139,36 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     return [...found].sort((a, b) => a.localeCompare(b));
   }, [existingApps.data, current?.category]);
 
-  /** Adopt the server's copy of the app, which carries the authoritative grant lists. */
+  /**
+   * Adopt the server's copy of the app, which carries the authoritative grant lists.
+   *
+   * A newly created app is held back from the page until the drawer closes: the page
+   * identifies a deletion from `editor?.app?.id`, which stays null for a drawer opened
+   * with "New app", so announcing the create would leave a stale row if it is deleted
+   * in the same session.
+   */
   function applyUpdatedApp(updated: AdminApp) {
+    currentRef.current = updated;
     setCurrent(updated);
     setSelectedDepartments(new Set(updated.departmentIds));
     setSelectedUsers(new Set(updated.userIds));
-    onChanged(updated);
+    if (!createdHereRef.current) onChanged(updated);
+  }
+
+  /** Hand a created app to the list once, on the way out of the drawer. */
+  function closeEditor() {
+    if (createdHereRef.current) {
+      createdHereRef.current = false;
+      const created = currentRef.current;
+      if (created) onChanged(created);
+    }
+    onClose();
   }
 
   /** Confirm briefly, then return to the list the editor was opened from. */
   function savedAndClose(message: string) {
     showToast(message);
-    window.setTimeout(onClose, 200);
+    window.setTimeout(closeEditor, 200);
   }
 
   async function saveDetails() {
@@ -170,6 +193,13 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
         ? await adminApi.createApp(payload)
         : await adminApi.updateApp(current!.id, payload);
 
+      if (!mountedRef.current) {
+        // Closed while the request was in flight: the list still needs the app.
+        onChanged(saved);
+        return;
+      }
+
+      if (creating) createdHereRef.current = true;
       applyUpdatedApp(saved);
 
       if (creating) {
@@ -336,6 +366,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     setError(null);
     try {
       await adminApi.deleteApp(current.id);
+      // An app created in this drawer never reached the list, so there is no row to
+      // remove; drop the pending hand-off and leave the editor's own state behind.
+      createdHereRef.current = false;
       onChanged(null);
       onClose();
     } catch (cause) {
@@ -390,7 +423,7 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
         title={current ? current.name : "New app"}
         subtitle={current ? current.url : "Add a tile to the directory."}
         size="wide"
-        onClose={onClose}
+        onClose={closeEditor}
         footer={
           <>
             {current ? (
@@ -401,7 +434,7 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
               <span />
             )}
             <div className="admin-actions">
-              <Button variant="ghost" onClick={onClose} disabled={busy}>
+              <Button variant="ghost" onClick={closeEditor} disabled={busy}>
                 Close
               </Button>
               {tab === "details" ? (
