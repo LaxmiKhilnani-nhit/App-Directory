@@ -318,6 +318,10 @@ export function Users() {
             aria-label="Filter by department"
           >
             <option value="">All departments</option>
+            {/* Keep the applied value listed even if no current account carries it. */}
+            {department && !departments.includes(department) ? (
+              <option value={department}>{department}</option>
+            ) : null}
             {departments.map((value) => (
               <option key={value} value={value}>
                 {value}

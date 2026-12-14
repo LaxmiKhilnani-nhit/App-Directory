@@ -76,6 +76,8 @@ export function Apps() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  /** Which bulk enable/disable run is in flight, so its button can say "Working…". */
+  const [bulkWorking, setBulkWorking] = useState<"enable" | "disable" | null>(null);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editor, setEditor] = useState<{ app: AdminApp | null } | null>(null);
@@ -212,6 +214,7 @@ export function Apps() {
     }
 
     setBulkBusy(true);
+    setBulkWorking(isEnabled ? "enable" : "disable");
     setBulkError(null);
     const updated: AdminApp[] = [];
     try {
@@ -224,11 +227,19 @@ export function Apps() {
         }`,
       );
     } catch (cause) {
-      setBulkError(errorMessage(cause));
+      // Say what did change, because the rows that succeeded are already patched in.
+      setBulkError(
+        updated.length > 0
+          ? `Changed ${updated.length} of ${targets.length} apps; the rest were not changed. ${errorMessage(
+              cause,
+            )}`
+          : errorMessage(cause),
+      );
     } finally {
       // Keep the rows that did change in sync even when a later call in the batch fails.
       patchApps(updated);
       setBulkBusy(false);
+      setBulkWorking(null);
     }
   }
 
@@ -337,7 +348,7 @@ export function Apps() {
         {bulkError ? <Notice tone="danger">{bulkError}</Notice> : null}
 
         {selected.size > 0 ? (
-          <div className="apps-bulkbar" role="group" aria-label="Bulk actions">
+          <div className="apps-bulkbar" role="group" aria-label="Bulk actions" aria-busy={bulkBusy}>
             <span className="apps-bulkbar__count">
               {selected.size} selected
               {selectedApps.length !== selected.size
@@ -350,14 +361,14 @@ export function Apps() {
                 onClick={() => void setEnabledForSelection(true)}
                 disabled={bulkBusy}
               >
-                Enable
+                {bulkWorking === "enable" ? "Working…" : "Enable"}
               </Button>
               <Button
                 size="sm"
                 onClick={() => void setEnabledForSelection(false)}
                 disabled={bulkBusy}
               >
-                Disable
+                {bulkWorking === "disable" ? "Working…" : "Disable"}
               </Button>
               <Button
                 size="sm"

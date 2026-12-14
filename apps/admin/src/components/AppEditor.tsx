@@ -24,7 +24,9 @@ type Tab = "details" | "access";
 /** The icon endpoints accept images only; the picker and drag & drop share this list. */
 const ICON_ACCEPT =
   "image/png,image/jpeg,image/x-icon,image/vnd.microsoft.icon,image/gif,image/webp,image/svg+xml";
+const ICON_TYPES = new Set(ICON_ACCEPT.split(","));
 const ICON_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|ico)$/i;
+const ICON_MAX_BYTES = 512 * 1024;
 const CATEGORY_LIST_ID = "editor-category-options";
 
 /** Neutral placeholder for an app that has no name or icon yet. */
@@ -96,6 +98,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   const createdHereRef = useRef(false);
   /** Set synchronously when the drawer closes, before the passive unmount cleanup runs. */
   const closedRef = useRef(false);
+  /** Set when a delete starts: an icon or grant response must not put the app back. */
+  const removedRef = useRef(false);
   const mountedRef = useRef(true);
 
   const departments = useAsync(() => adminApi.departments(), []);
@@ -120,6 +124,25 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     iconPreviewRef.current = url;
     setIconPreview(url);
   }
+
+  // A file dropped anywhere outside the icon zone would otherwise send the browser to it,
+  // throwing away the drawer. Swallow drags for as long as the editor is mounted; the drop
+  // zone runs its own handler first and still receives the file.
+  useEffect(() => {
+    function swallowDrag(event: Event) {
+      event.preventDefault();
+      if (event.type === "drop") {
+        dragDepth.current = 0;
+        setDraggingIcon(false);
+      }
+    }
+    window.addEventListener("dragover", swallowDrag);
+    window.addEventListener("drop", swallowDrag);
+    return () => {
+      window.removeEventListener("dragover", swallowDrag);
+      window.removeEventListener("drop", swallowDrag);
+    };
+  }, []);
 
   // A drawer can close mid-upload; never leave an object URL behind.
   useEffect(() => {
@@ -150,6 +173,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
    * in the same session.
    */
   function applyUpdatedApp(updated: AdminApp) {
+    // A delete is under way (or done): its response is the truth, so drop this one.
+    if (removedRef.current) return;
     currentRef.current = updated;
     setCurrent(updated);
     setSelectedDepartments(new Set(updated.departmentIds));
@@ -164,7 +189,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     if (createdHereRef.current) {
       createdHereRef.current = false;
       const created = currentRef.current;
-      if (created) onChanged(created);
+      // A delete in flight owns the outcome: hand nothing to the list.
+      if (created && !removedRef.current) onChanged(created);
     }
     onClose();
   }
@@ -223,9 +249,10 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   }
 
   function isIconFile(file: File): boolean {
-    if (file.type.startsWith("image/")) return true;
-    // Windows reports an empty type for .ico files.
-    return file.type === "" && ICON_EXTENSIONS.test(file.name);
+    const type = file.type.toLowerCase();
+    if (ICON_TYPES.has(type)) return true;
+    // Windows reports an empty type for .ico files (and sometimes for other images).
+    return type === "" && ICON_EXTENSIONS.test(file.name);
   }
 
   /** Pick a dropped or chosen image, then show it locally while it uploads. */
@@ -253,6 +280,10 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
   function acceptIconFile(file: File | null) {
     if (!file) return;
+    if (file.size > ICON_MAX_BYTES) {
+      setError("That image is larger than 512 KB. Use a smaller file.");
+      return;
+    }
     if (!isIconFile(file)) {
       setError("That file is not an image. Use a PNG, JPEG, GIF, WebP, SVG or ICO file.");
       return;
@@ -368,6 +399,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   async function remove() {
     if (!current) return;
     closedRef.current = true;
+    // Refuse any icon or grant response that is still in flight: its app no longer exists.
+    removedRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -378,6 +411,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
       onChanged(null);
       onClose();
     } catch (cause) {
+      // The delete failed, so the app is still live and later responses are valid again.
+      removedRef.current = false;
       setError(errorMessage(cause));
       setBusy(false);
       setConfirmDelete(false);
@@ -433,7 +468,11 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
         footer={
           <>
             {current ? (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              <Button
+                variant="danger"
+                onClick={() => setConfirmDelete(true)}
+                disabled={busy || iconBusy || accessBusy}
+              >
                 Delete
               </Button>
             ) : (
@@ -667,7 +706,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                 next client sync.
               </p>
               <div className="admin-checklist">
-                {!departments.data || departments.data.length === 0 ? (
+                {departments.error ? (
+                  <Notice tone="danger">{departments.error}</Notice>
+                ) : !departments.data || departments.data.length === 0 ? (
                   <div className="admin-empty-inline">
                     No departments yet — add them on the Departments screen.
                   </div>
@@ -732,7 +773,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
                   {users.loading && !users.data ? <Spinner label="Loading people…" /> : null}
 
-                  {filteredUsers.length > 0 ? (
+                  {users.error ? (
+                    <Notice tone="danger">{users.error}</Notice>
+                  ) : filteredUsers.length > 0 ? (
                     <div className="admin-checklist">
                       {filteredUsers.map((person: AdminUser) => (
                         <div key={person.id} className="editor-person">

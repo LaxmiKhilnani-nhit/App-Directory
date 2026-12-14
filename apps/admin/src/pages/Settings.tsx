@@ -245,15 +245,16 @@ export function Settings() {
                   maxLength={253}
                 />
                 <p className="settings-warning">
-                  Changing this breaks identity matching for clients until they re-sync.
+                  Changing this breaks identity matching for every existing client until the
+                  previous domain is restored — clients re-send the same Windows username.
                 </p>
               </div>
               <TextField
-                label="Fallback identity (optional)"
+                label="Fallback identity (reserved)"
                 value={defaultIdentity}
                 onChange={(event) => setDefaultIdentity(event.target.value)}
                 maxLength={253}
-                hint="Used when no Windows identity header is present — mostly for testing."
+                hint="Reserved and currently unused: the server never falls back to a configured identity."
               />
             </div>
           </section>

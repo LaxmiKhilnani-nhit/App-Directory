@@ -6,13 +6,20 @@ import { PageHeader, Notice } from "../components/PageHeader";
 import { useAsync } from "../hooks/useAsync";
 import { formatRelative } from "../utils/format";
 
+/** `auth.login` rows are filtered out below, so read deeper than the card's eight rows. */
+const ACTIVITY_LIMIT = 30;
+const ACTIVITY_ROWS = 8;
+
 export function Dashboard() {
   const { user } = useAuth();
   const isSuper = user?.role === "super_admin";
 
   const stats = useAsync(() => adminApi.stats(), []);
   const audit = useAsync(
-    () => adminApi.audit(isSuper ? { limit: 8 } : { limit: 8, entityType: "app" }),
+    () =>
+      adminApi.audit(
+        isSuper ? { limit: ACTIVITY_LIMIT } : { limit: ACTIVITY_LIMIT, entityType: "app" },
+      ),
     [isSuper],
   );
 
@@ -31,8 +38,10 @@ export function Dashboard() {
     : [];
 
   // `auth.login` entries are recorded for every successful sign-in, so they would swamp the
-  // eight most recent rows on the dashboard. The full audit log still shows them.
-  const activity = (audit.data?.entries ?? []).filter((entry) => entry.action !== "auth.login");
+  // eight most recent rows on the dashboard. Read a wider window first, then keep eight.
+  const activity = (audit.data?.entries ?? [])
+    .filter((entry) => entry.action !== "auth.login")
+    .slice(0, ACTIVITY_ROWS);
 
   return (
     <>
