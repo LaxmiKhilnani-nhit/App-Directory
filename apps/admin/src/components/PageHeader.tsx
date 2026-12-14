@@ -10,7 +10,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <div className="admin-pagehead">
       <div>
-        <h2 className="admin-pagehead__title">{title}</h2>
+        <h1 className="admin-pagehead__title">{title}</h1>
         {description ? <p className="admin-muted">{description}</p> : null}
       </div>
       {actions ? <div className="admin-pagehead__actions">{actions}</div> : null}

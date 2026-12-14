@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@app-directory/ui";
 import { useAuth } from "../auth";
 
@@ -18,28 +18,13 @@ const NAV: NavItem[] = [
   { to: "/audit", label: "Audit log", superOnly: true },
 ];
 
-const TITLES: Record<string, string> = {
-  "/dashboard": "Dashboard",
-  "/apps": "Applications",
-  "/users": "Users & access",
-  "/import": "CSV import",
-  "/reset-requests": "Password reset requests",
-  "/settings": "Settings",
-  "/audit": "Audit log",
-};
-
-const ROLE_LABEL: Record<string, string> = {
-  super_admin: "Super admin",
-  user: "User",
-};
-
 export function Shell() {
-  const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const isSuper = user?.role === "super_admin";
 
   const items = NAV.filter((item) => !item.superOnly || isSuper);
+  const initial = user?.name?.trim().charAt(0).toUpperCase() || "?";
 
   async function onSignOut() {
     await signOut();
@@ -55,7 +40,7 @@ export function Shell() {
             <div className="admin-brand__sub">Admin</div>
           </div>
         </div>
-        <nav className="admin-nav">
+        <nav className="admin-nav" aria-label="Admin sections">
           {items.map((item) => (
             <NavLink key={item.to} to={item.to}>
               {item.label}
@@ -68,13 +53,12 @@ export function Shell() {
       </aside>
       <div className="admin-main">
         <header className="admin-topbar">
-          <h1 className="admin-topbar__title">{TITLES[pathname] ?? "App Directory"}</h1>
           <div className="admin-user">
-            <span className="admin-user__name" title={user?.email}>
-              {user?.name}
-            </span>
-            <span className="ad-badge ad-badge--accent">
-              {ROLE_LABEL[user?.role ?? "user"] ?? user?.role}
+            <span className="admin-user__chip" title={user?.email}>
+              <span className="admin-user__avatar" aria-hidden="true">
+                {initial}
+              </span>
+              <span className="admin-user__name">{user?.name}</span>
             </span>
             <Button variant="ghost" size="sm" onClick={onSignOut}>
               Sign out
