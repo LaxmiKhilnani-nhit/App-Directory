@@ -3,6 +3,7 @@ import { Badge, Button, Spinner } from "@app-directory/ui";
 import type { Announcement, Setting } from "@app-directory/types";
 import { adminApi } from "../api/admin";
 import { errorMessage } from "../api/errors";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Form";
 import { showToast } from "../components/Toast";
 import { PageHeader, Notice } from "../components/PageHeader";
@@ -73,23 +74,22 @@ export function Settings() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmUpdate, setConfirmUpdate] = useState(false);
 
-  useEffect(() => {
-    if (!settings.data || loaded) return;
-
-    setAppName(asText(settingValue(settings.data, "app_name"), "App Directory"));
+  function applySettings(values: Setting[]) {
+    setAppName(asText(settingValue(values, "app_name"), "App Directory"));
     setNumbers(
       Object.fromEntries(
         NUMBER_FIELDS.map((field) => [
           field.key,
-          asText(settingValue(settings.data, field.key), String(field.min)),
+          asText(settingValue(values, field.key), String(field.min)),
         ]),
       ),
     );
-    setMailDomain(asText(settingValue(settings.data, "mail_domain"), "nhit.co.in"));
-    setDefaultIdentity(asText(settingValue(settings.data, "default_identity"), ""));
+    setMailDomain(asText(settingValue(values, "mail_domain"), "nhit.co.in"));
+    setDefaultIdentity(asText(settingValue(values, "default_identity"), ""));
 
-    const raw = settingValue(settings.data, "announcement");
+    const raw = settingValue(values, "announcement");
     const banner = raw && typeof raw === "object" ? (raw as Announcement) : null;
     setAnnouncementEnabled(Boolean(banner));
     setAnnouncementText(banner?.text ?? "");
@@ -97,16 +97,37 @@ export function Settings() {
     setAnnouncementFrom(toLocalInput(banner?.activeFrom));
     setAnnouncementTo(toLocalInput(banner?.activeTo));
 
-    setUpdateEnabled(settingValue(settings.data, "update_enabled") === 1);
-    setUpdateVersion(asText(settingValue(settings.data, "update_version"), ""));
-    setUpdateUrl(asText(settingValue(settings.data, "update_url"), ""));
-    setLocalAppsEnabled(settingValue(settings.data, "local_apps_enabled") !== 0);
-    setLocalAppsShowSystem(settingValue(settings.data, "local_apps_show_system") === 1);
+    setUpdateEnabled(settingValue(values, "update_enabled") === 1);
+    setUpdateVersion(asText(settingValue(values, "update_version"), ""));
+    setUpdateUrl(asText(settingValue(values, "update_url"), ""));
+    setLocalAppsEnabled(settingValue(values, "local_apps_enabled") !== 0);
+    setLocalAppsShowSystem(settingValue(values, "local_apps_show_system") === 1);
     setLoaded(true);
+  }
+
+  useEffect(() => {
+    if (!settings.data || loaded) return;
+    applySettings(settings.data);
+    // `applySettings` only writes state, so it does not need to be a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.data, loaded]);
 
   function setNumber(key: string, value: string) {
     setNumbers((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function discard() {
+    if (!settings.data) return;
+    applySettings(settings.data);
+    setError(null);
+    setConfirmUpdate(false);
+    showToast("Changes discarded");
+  }
+
+  function changeUpdateEnabled(next: boolean) {
+    // Turning it on is a silent client-wide install, so it waits for the dialog.
+    if (next) setConfirmUpdate(true);
+    else setUpdateEnabled(false);
   }
 
   async function save() {
@@ -166,6 +187,7 @@ export function Settings() {
     .map((setting) => setting.updatedAt)
     .sort()
     .at(-1);
+  const publishedVersion = updateVersion.trim();
 
   return (
     <>
@@ -173,9 +195,14 @@ export function Settings() {
         title="Settings"
         description="Client sync, identity mapping, the announcement banner and client updates."
         actions={
-          <Button variant="primary" onClick={save} disabled={busy || !loaded}>
-            {busy ? "Saving…" : "Save settings"}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={discard} disabled={busy || !loaded}>
+              Discard changes
+            </Button>
+            <Button variant="primary" onClick={save} disabled={busy || !loaded}>
+              {busy ? "Saving…" : "Save settings"}
+            </Button>
+          </>
         }
       />
 
@@ -210,18 +237,23 @@ export function Settings() {
               The server turns the part after the backslash into an email using this domain.
             </p>
             <div className="admin-form-grid" style={{ marginTop: "var(--space-3)" }}>
-              <TextField
-                label="Email domain"
-                value={mailDomain}
-                onChange={(event) => setMailDomain(event.target.value)}
-                maxLength={253}
-              />
+              <div className="settings-domain">
+                <TextField
+                  label="Email domain"
+                  value={mailDomain}
+                  onChange={(event) => setMailDomain(event.target.value)}
+                  maxLength={253}
+                />
+                <p className="settings-warning">
+                  Changing this breaks identity matching for clients until they re-sync.
+                </p>
+              </div>
               <TextField
                 label="Fallback identity (optional)"
                 value={defaultIdentity}
                 onChange={(event) => setDefaultIdentity(event.target.value)}
                 maxLength={253}
-                hint="Used when a caller does not send a Windows identity."
+                hint="Used when no Windows identity header is present — mostly for testing."
               />
             </div>
           </section>
@@ -260,7 +292,7 @@ export function Settings() {
               <CheckboxField
                 label="Offer the published update to clients"
                 checked={updateEnabled}
-                onChange={setUpdateEnabled}
+                onChange={changeUpdateEnabled}
               />
               <div className="admin-form-grid">
                 <TextField
@@ -338,12 +370,14 @@ export function Settings() {
                       type="datetime-local"
                       value={announcementFrom}
                       onChange={(event) => setAnnouncementFrom(event.target.value)}
+                      hint="Uses your browser's local time zone."
                     />
                     <TextField
                       label="Ends at (optional)"
                       type="datetime-local"
                       value={announcementTo}
                       onChange={(event) => setAnnouncementTo(event.target.value)}
+                      hint="Uses your browser's local time zone."
                     />
                   </div>
                   <div className={previewClass(announcementLevel)}>
@@ -361,6 +395,25 @@ export function Settings() {
           </p>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmUpdate}
+        title="Enable client auto-update?"
+        description={`Every client silently installs ${
+          publishedVersion ? `version ${publishedVersion}` : "the published update"
+        } the next time it starts — users are not asked first.${
+          publishedVersion
+            ? ""
+            : " Set the published version below so clients know what they are installing."
+        }`}
+        confirmLabel="Enable auto-update"
+        tone="primary"
+        onCancel={() => setConfirmUpdate(false)}
+        onConfirm={() => {
+          setConfirmUpdate(false);
+          setUpdateEnabled(true);
+        }}
+      />
     </>
   );
 }

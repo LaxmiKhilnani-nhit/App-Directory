@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Badge, Button, Spinner } from "@app-directory/ui";
 import type { ImportReport } from "@app-directory/types";
 import { adminApi } from "../api/admin";
@@ -25,6 +25,8 @@ const EMPTY: ParsedCsv = {
   rows: [],
   error: null,
 };
+
+const TEMPLATE_CSV = "name,email,department\r\nRahul Sharma,rahul@example.com,Finance\r\n";
 
 /** Mirrors the server's line splitter so the preview matches what will be stored. */
 function splitCsvLine(line: string, delimiter: string = ","): string[] {
@@ -122,9 +124,11 @@ function rowErrors(row: ParsedRow, seen: Set<string>): string[] {
 
 export function Import() {
   const [csv, setCsv] = useState("");
+  const [fileName, setFileName] = useState<string | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const parsed = useMemo(() => (csv.trim() ? parseCsv(csv) : EMPTY), [csv]);
 
@@ -145,9 +149,31 @@ export function Import() {
     setReport(null);
     try {
       setCsv(await file.text());
+      setFileName(file.name);
     } catch {
       setError("That file could not be read as text.");
     }
+  }
+
+  function downloadTemplate() {
+    // The BOM keeps Excel from mangling the template the same way it would exported CSVs.
+    const blob = new Blob([`\uFEFF${TEMPLATE_CSV}`], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "app-directory-import-template.csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    // Let the browser start the download before the object URL is released.
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
+  function clear() {
+    setCsv("");
+    setFileName(null);
+    setReport(null);
+    setError(null);
   }
 
   async function commit() {
@@ -183,29 +209,36 @@ export function Import() {
             <p className="admin-inline-hint">
               Header: <code>name,email,department</code>. Extra columns are ignored.
             </p>
-            <div className="admin-actions">
-              <label className="ad-btn ad-btn--secondary" style={{ cursor: "pointer" }}>
-                Choose CSV file
-                <input
-                  type="file"
-                  accept=".csv,text/csv,text/plain"
-                  hidden
-                  onChange={(event) => {
-                    void onFile(event.target.files?.[0] ?? null);
-                    event.target.value = "";
-                  }}
-                />
-              </label>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setCsv("");
-                  setReport(null);
-                  setError(null);
-                }}
-              >
+            <div className="admin-actions import-actions">
+              <Button variant="secondary" onClick={() => fileInput.current?.click()}>
+                Choose file
+              </Button>
+              <span className="import-file">
+                {fileName ? (
+                  <span className="import-file__name" title={fileName}>
+                    {fileName}
+                  </span>
+                ) : (
+                  <span className="import-file__empty">No file chosen</span>
+                )}
+              </span>
+              <Button variant="ghost" onClick={downloadTemplate}>
+                Download CSV template
+              </Button>
+              <Button variant="ghost" onClick={clear}>
                 Clear
               </Button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".csv,text/csv,text/plain"
+                hidden
+                aria-label="Choose CSV file"
+                onChange={(event) => {
+                  void onFile(event.target.files?.[0] ?? null);
+                  event.target.value = "";
+                }}
+              />
             </div>
           </div>
 
@@ -287,8 +320,8 @@ export function Import() {
               </div>
 
               <p className="admin-inline-hint">
-                The server validates again on commit. New accounts must set a password through the
-                existing accounts keep their roles and are updated from the CSV.
+                New accounts are created as regular users. Existing accounts keep their roles and
+                are updated from the CSV.
               </p>
 
               <div className="admin-actions">
