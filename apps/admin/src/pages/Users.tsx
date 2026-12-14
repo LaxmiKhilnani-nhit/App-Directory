@@ -227,7 +227,12 @@ export function Users() {
       );
       setSelected(new Set());
     } catch (cause) {
-      setBulkError(errorMessage(cause));
+      // The reload in `finally` drops the rows that did change, so state the progress explicitly.
+      setBulkError(
+        `Deactivated ${deactivated.length} of ${targets.length} ${
+          targets.length === 1 ? "account" : "accounts"
+        }; the rest were not changed. ${errorMessage(cause)}`,
+      );
       // Show the rows that did change straight away, and drop them from the retry set.
       if (deactivated.length > 0) {
         users.setData((previous) =>
