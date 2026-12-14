@@ -246,7 +246,7 @@ export function Import() {
                   ready
                 </span>
                 <span>
-                  <strong style={{ color: problemRows ? "var(--color-danger)" : undefined }}>
+                  <strong style={{ color: problemRows ? "var(--color-danger-text)" : undefined }}>
                     {problemRows}
                   </strong>
                   with problems
@@ -275,7 +275,7 @@ export function Import() {
                           {problems.length === 0 ? (
                             <Badge tone="success">Ready</Badge>
                           ) : (
-                            <span style={{ color: "var(--color-danger)", fontSize: 12.5 }}>
+                            <span style={{ color: "var(--color-danger-text)", fontSize: 12.5 }}>
                               {problems.join(" ")}
                             </span>
                           )}
@@ -326,7 +326,7 @@ export function Import() {
               unchanged
             </span>
             <span>
-              <strong style={{ color: report.errors.length ? "var(--color-danger)" : undefined }}>
+              <strong style={{ color: report.errors.length ? "var(--color-danger-text)" : undefined }}>
                 {report.errors.length}
               </strong>
               row errors
