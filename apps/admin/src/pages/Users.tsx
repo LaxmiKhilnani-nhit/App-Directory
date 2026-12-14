@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, EmptyState, SearchInput, Spinner } from "@app-directory/ui";
-import type { AdminUser, Role, UserPage } from "@app-directory/types";
+import type { AdminUser, Role } from "@app-directory/types";
 import { adminApi } from "../api/admin";
 import { errorMessage } from "../api/errors";
 import { useAuth } from "../auth";
@@ -10,9 +10,7 @@ import { showToast } from "../components/Toast";
 import { UserEditor } from "../components/UserEditor";
 import { useAsync } from "../hooks/useAsync";
 import { formatRelative } from "../utils/format";
-
-/** The users endpoint clamps `limit` to 500, so "every account" is a loop of GETs. */
-const USERS_PAGE_SIZE = 500;
+import { loadAllUsers } from "../utils/loadUsers";
 
 function RoleBadge({ role }: { role: Role }) {
   if (role === "super_admin") return <Badge tone="accent">Super admin</Badge>;
@@ -20,34 +18,6 @@ function RoleBadge({ role }: { role: Role }) {
 }
 
 type ActiveFilter = "all" | "active" | "inactive";
-
-interface UserFilters {
-  query?: string;
-  role?: string;
-  active?: boolean;
-}
-
-/**
- * Read every account that matches the filters, one page at a time, so client-side filters
- * (the department dropdown) are not limited to the first 500 people.
- */
-async function loadAllUsers(filters: UserFilters): Promise<UserPage> {
-  const users: AdminUser[] = [];
-  let total = 0;
-  let offset = 0;
-
-  for (;;) {
-    const page = await adminApi.users({ ...filters, limit: USERS_PAGE_SIZE, offset });
-    total = page.total;
-    users.push(...page.users);
-    offset += page.users.length;
-    // An empty page means there is nothing left to read; `offset >= total` is the normal
-    // exit once every match has been fetched.
-    if (page.users.length === 0 || offset >= total) break;
-  }
-
-  return { users, total };
-}
 
 /** CSV cell: quote when needed, and keep spreadsheet formulas as plain text. */
 function csvCell(value: string): string {

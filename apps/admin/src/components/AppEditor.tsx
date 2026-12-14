@@ -12,6 +12,7 @@ import { Notice } from "./PageHeader";
 import { showToast } from "./Toast";
 import { useAsync } from "../hooks/useAsync";
 import { forgetIcon, useIconUrl } from "../hooks/useIconUrl";
+import { loadAllUsers } from "../utils/loadUsers";
 
 interface AppEditorProps {
   app: AdminApp | null;
@@ -104,20 +105,30 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
   const departments = useAsync(() => adminApi.departments(), []);
   const users = useAsync(
-    () => (isSuper ? adminApi.users({ limit: 500 }) : Promise.resolve(null)),
+    () => (isSuper ? loadAllUsers() : Promise.resolve(null)),
     [isSuper],
   );
   // Read-only: the editor needs the existing categories for its suggestions.
   const existingApps = useAsync(() => adminApi.apps(), []);
-  // Read-only: effective access also needs the group list and, for granted groups, members.
+  // Read-only: effective access also needs the group list; only plain groups need members.
   const groups = useAsync(() => adminApi.groups(), []);
-  const grantedGroupKey = useMemo(
-    () => [...(current?.groupIds ?? [])].sort().join(","),
-    [current?.groupIds],
+  const grantedGroups = useMemo(
+    () => (groups.data ?? []).filter((item) => current?.groupIds.includes(item.id)),
+    [current?.groupIds, groups.data],
   );
+  // The server retires All Users grants and derives auto-department membership from the
+  // directory, so an explicit member list is only meaningful for plain groups.
+  const plainGroupKey = grantedGroups
+    .filter((item) => !item.isAllUsers && !item.autoDepartment)
+    .map((item) => item.id)
+    .sort()
+    .join(",");
   const groupDetails = useAsync(
-    () => Promise.all((current?.groupIds ?? []).map((id) => adminApi.group(id))),
-    [grantedGroupKey],
+    () =>
+      plainGroupKey
+        ? Promise.all(plainGroupKey.split(",").map((id) => adminApi.group(id)))
+        : Promise.resolve([]),
+    [plainGroupKey],
   );
 
   const iconUrl = useIconUrl(current?.id, current?.iconEtag);
@@ -130,24 +141,31 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     () => (departments.data ?? []).filter((item) => current?.departmentIds.includes(item.id)),
     [current?.departmentIds, departments.data],
   );
-  const grantedGroups = useMemo(
-    () => (groups.data ?? []).filter((item) => current?.groupIds.includes(item.id)),
-    [current?.groupIds, groups.data],
-  );
 
-  /** Read-only union: direct grants, everyone in a granted department, members of granted groups. */
+  /**
+   * Read-only union: direct grants, everyone in a granted department, members of plain
+   * groups and everyone in an auto-department group. All Users grants are retired server
+   * side, so they add nobody.
+   */
   const effectiveCount = useMemo(() => {
     if (!current) return 0;
     const people = new Set(current.userIds);
+
+    // Department grants and auto-department groups both match people by department name.
     const departmentNames = new Set(grantedDepartments.map((item) => item.name));
+    for (const group of grantedGroups) {
+      if (group.autoDepartment) departmentNames.add(group.autoDepartment);
+    }
     for (const person of users.data?.users ?? []) {
       if (person.department && departmentNames.has(person.department)) people.add(person.id);
     }
+
+    // Explicit membership, fetched only for plain groups.
     for (const detail of groupDetails.data ?? []) {
       for (const id of detail.userIds) people.add(id);
     }
     return people.size;
-  }, [current, grantedDepartments, groupDetails.data, users.data]);
+  }, [current, grantedDepartments, grantedGroups, groupDetails.data, users.data]);
 
   const effectiveLoading =
     groups.loading || groupDetails.loading || departments.loading || users.loading;
@@ -777,7 +795,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                       <div className="access-row" key={`group-${group.id}`}>
                         <span className="access-row__label">{group.name}</span>
                         <span className="access-row__meta">
-                          {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
+                          {group.isAllUsers
+                            ? "retired — gives no access"
+                            : `${group.memberCount} ${group.memberCount === 1 ? "member" : "members"}`}
                         </span>
                       </div>
                     ))}

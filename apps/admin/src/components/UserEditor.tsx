@@ -67,18 +67,19 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
 
   /**
    * Read-only: apps this person can already open through their department or groups.
-   * Direct grants are excluded - the checklist below owns those.
+   * Direct grants are excluded - the checklist below owns those. Group grants follow the
+   * server's entitlement rule: All Users is retired, auto-department membership comes from
+   * the person's department, and only plain groups use explicit membership.
    */
   const alsoAccess = useMemo(() => {
     const record = detail.data;
-    if (!record || !apps.data) return [];
+    if (!record || !apps.data || !groups.data) return [];
     if (record.department && !departments.data) return [];
-    if (record.groupIds.length > 0 && !groups.data) return [];
 
     const direct = new Set(record.appIds);
     const userGroups = new Set(record.groupIds);
+    const groupById = new Map(groups.data.map((item) => [item.id, item]));
     const departmentNames = new Map((departments.data ?? []).map((item) => [item.id, item.name]));
-    const groupNames = new Map((groups.data ?? []).map((item) => [item.id, item.name]));
 
     const rows: Array<{ id: string; name: string; sources: string[] }> = [];
     for (const app of apps.data) {
@@ -92,9 +93,13 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
         sources.add(`via ${record.department}`);
       }
       for (const groupId of app.groupIds) {
-        if (userGroups.has(groupId)) {
-          sources.add(`via group ${groupNames.get(groupId) ?? "unknown group"}`);
-        }
+        const group = groupById.get(groupId);
+        // The server ignores grants to All Users, so it grants this person nothing.
+        if (!group || group.isAllUsers) continue;
+        const member = group.autoDepartment
+          ? Boolean(record.department && record.department === group.autoDepartment)
+          : userGroups.has(groupId);
+        if (member) sources.add(`via group ${group.name}`);
       }
 
       if (sources.size > 0) {
@@ -106,9 +111,7 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
   }, [apps.data, departments.data, detail.data, groups.data]);
 
   const alsoAccessError =
-    apps.error ??
-    (detail.data?.department ? departments.error : null) ??
-    (detail.data && detail.data.groupIds.length > 0 ? groups.error : null);
+    apps.error ?? groups.error ?? (detail.data?.department ? departments.error : null);
 
   function savedAndClose(message: string) {
     showToast(message);
