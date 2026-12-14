@@ -94,6 +94,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   const currentRef = useRef<AdminApp | null>(app);
   /** Set once a create succeeds: the page was never told this app's id. */
   const createdHereRef = useRef(false);
+  /** Set synchronously when the drawer closes, before the passive unmount cleanup runs. */
+  const closedRef = useRef(false);
   const mountedRef = useRef(true);
 
   const departments = useAsync(() => adminApi.departments(), []);
@@ -157,6 +159,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
   /** Hand a created app to the list once, on the way out of the drawer. */
   function closeEditor() {
+    // Synchronous: a create response can land before the passive unmount cleanup runs.
+    closedRef.current = true;
     if (createdHereRef.current) {
       createdHereRef.current = false;
       const created = currentRef.current;
@@ -193,8 +197,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
         ? await adminApi.createApp(payload)
         : await adminApi.updateApp(current!.id, payload);
 
-      if (!mountedRef.current) {
-        // Closed while the request was in flight: the list still needs the app.
+      // A create can resolve after the drawer started closing: hand the new app to the
+      // list straight away, because `closeEditor` has already run and will not flush it.
+      if (creating && (closedRef.current || !mountedRef.current)) {
         onChanged(saved);
         return;
       }
@@ -362,6 +367,7 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
   async function remove() {
     if (!current) return;
+    closedRef.current = true;
     setBusy(true);
     setError(null);
     try {
