@@ -1386,6 +1386,13 @@
   color: var(--color-text-muted);
 }
 
+/* The update preset replaces the action text, so the field reads as fixed rather than editable. */
+.audit-action input:disabled {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 /* Key-level diff: changed values are tinted so a long payload reads at a glance. */
 .audit-diff {
   display: flex;

@@ -35,6 +35,9 @@ function entityLabel(value: string): string {
   return ENTITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
 }
 
+/** `update.publish` is stored under entity type "settings", so the preset filters its action. */
+const UPDATE_ACTION = "update.publish";
+
 function isoStart(value: string): string | undefined {
   if (!value) return undefined;
   const date = new Date(`${value}T00:00:00`);
@@ -63,7 +66,9 @@ function auditParams(filters: AppliedFilters, limit: number, offset: number): Au
   return {
     actor: filters.actor.trim() || undefined,
     entityType: updateOnly ? undefined : filters.entityType || undefined,
-    action: updateOnly ? action || "update.publish" : action || undefined,
+    // The update preset owns the action: a typed action must never widen the query back to
+    // entries the "Entity: update" chip does not describe.
+    action: updateOnly ? UPDATE_ACTION : action || undefined,
     from: isoStart(filters.from),
     to: isoEnd(filters.to),
     limit,
@@ -220,13 +225,18 @@ export function Audit() {
     setExpanded(null);
   }
 
+  /** The update preset replaces the action field while it is selected. */
+  const updatePreset = draft.entityType === "update";
+
   const chips: Array<{ key: keyof AppliedFilters; label: string }> = [];
   if (applied.actor.trim()) chips.push({ key: "actor", label: `Actor: ${applied.actor.trim()}` });
   if (applied.entityType) {
     chips.push({ key: "entityType", label: `Entity: ${entityLabel(applied.entityType)}` });
   }
-  if (applied.action.trim())
+  // The update preset fixes the action, so a stale typed value must not claim its own chip.
+  if (applied.action.trim() && applied.entityType !== "update") {
     chips.push({ key: "action", label: `Action: ${applied.action.trim()}` });
+  }
   if (applied.from) chips.push({ key: "from", label: `From: ${applied.from}` });
   if (applied.to) chips.push({ key: "to", label: `To: ${applied.to}` });
 
@@ -317,14 +327,25 @@ export function Audit() {
             </select>
           </div>
 
-          <div className="admin-field">
+          <div className="admin-field audit-action">
             <label htmlFor="audit-action">Action</label>
             <input
               id="audit-action"
-              value={draft.action}
+              value={updatePreset ? UPDATE_ACTION : draft.action}
               onChange={(event) => setDraft({ ...draft, action: event.target.value })}
               placeholder="app.update"
+              disabled={updatePreset}
+              title={
+                updatePreset
+                  ? "The update preset filters on update.publish; clear the entity preset to type an action."
+                  : undefined
+              }
             />
+            {updatePreset ? (
+              <span className="admin-field__hint">
+                Fixed by the update preset. Clear “Entity type” to type another action.
+              </span>
+            ) : null}
           </div>
 
           <div className="admin-field">
