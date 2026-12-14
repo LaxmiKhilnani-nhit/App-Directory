@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DragEvent } from "react";
 import { Button, SearchInput, Spinner, Tile } from "@app-directory/ui";
 import type { AdminApp, AdminUser, AppTile, Department } from "@app-directory/types";
 import { adminApi, type AppInput } from "../api/admin";
@@ -19,6 +20,40 @@ interface AppEditorProps {
 }
 
 type Tab = "details" | "access";
+
+/** The icon endpoints accept images only; the picker and drag & drop share this list. */
+const ICON_ACCEPT =
+  "image/png,image/jpeg,image/x-icon,image/vnd.microsoft.icon,image/gif,image/webp,image/svg+xml";
+const ICON_EXTENSIONS = /\.(png|jpe?g|gif|webp|svg|ico)$/i;
+const CATEGORY_LIST_ID = "editor-category-options";
+
+/** Neutral placeholder for an app that has no name or icon yet. */
+function GridGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="3" y="3" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="11" y="3" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="3" y="11" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="11" y="11" width="6" height="6" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/** Stand-in for an icon thumbnail that has nothing to show. */
+function ImageGlyph() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="2.75" y="4" width="14.5" height="12" rx="2" stroke="currentColor" strokeWidth="1.4" />
+      <circle cx="7.25" cy="8.25" r="1.35" stroke="currentColor" strokeWidth="1.2" />
+      <path
+        d="M4 14.25l3.6-3.6 2.4 2.4L12.5 10l3.5 3.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   const { user } = useAuth();
@@ -45,23 +80,62 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   const [userQuery, setUserQuery] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [accessBusy, setAccessBusy] = useState(false);
   const [iconBusy, setIconBusy] = useState(false);
+  const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const [draggingIcon, setDraggingIcon] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const dragDepth = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const iconPreviewRef = useRef<string | null>(null);
 
   const departments = useAsync(() => adminApi.departments(), []);
   const users = useAsync(
     () => (isSuper ? adminApi.users({ limit: 500 }) : Promise.resolve(null)),
     [isSuper],
   );
+  // Read-only: the editor needs the existing categories for its suggestions.
+  const existingApps = useAsync(() => adminApi.apps(), []);
 
   const iconUrl = useIconUrl(current?.id, current?.iconEtag);
+  const storedIcon = iconPreview ?? iconUrl;
 
   const userName = (id: string) =>
     users.data?.users.find((person) => person.id === id)?.name ?? id.slice(0, 8);
 
-  function resetAccessState(updated: AdminApp) {
+  /** Swap the object URL behind the local icon preview, revoking the previous one. */
+  function replaceIconPreview(url: string | null) {
+    if (iconPreviewRef.current && iconPreviewRef.current !== url) {
+      URL.revokeObjectURL(iconPreviewRef.current);
+    }
+    iconPreviewRef.current = url;
+    setIconPreview(url);
+  }
+
+  // A drawer can close mid-upload; never leave an object URL behind.
+  useEffect(
+    () => () => {
+      if (iconPreviewRef.current) URL.revokeObjectURL(iconPreviewRef.current);
+    },
+    [],
+  );
+
+  const categoryOptions = useMemo(() => {
+    const found = new Set<string>();
+    for (const item of existingApps.data ?? []) {
+      const value = item.category?.trim();
+      if (value) found.add(value);
+    }
+    const own = current?.category?.trim();
+    if (own) found.add(own);
+    return [...found].sort((a, b) => a.localeCompare(b));
+  }, [existingApps.data, current?.category]);
+
+  /** Adopt the server's copy of the app, which carries the authoritative grant lists. */
+  function applyUpdatedApp(updated: AdminApp) {
     setCurrent(updated);
     setSelectedDepartments(new Set(updated.departmentIds));
     setSelectedUsers(new Set(updated.userIds));
@@ -96,8 +170,16 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
         ? await adminApi.createApp(payload)
         : await adminApi.updateApp(current!.id, payload);
 
-      onChanged(saved);
-      savedAndClose(creating ? "App created" : "Saved");
+      applyUpdatedApp(saved);
+
+      if (creating) {
+        // Stay open so grants can be set straight after creation.
+        setTab("access");
+        setNotice("App created. Choose who can see it — access changes save as you make them.");
+        showToast("App created");
+      } else {
+        savedAndClose("Saved");
+      }
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -105,21 +187,71 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     }
   }
 
-  async function onUploadIcon(file: File | null) {
-    if (!file || !current) return;
+  function isIconFile(file: File): boolean {
+    if (file.type.startsWith("image/")) return true;
+    // Windows reports an empty type for .ico files.
+    return file.type === "" && ICON_EXTENSIONS.test(file.name);
+  }
+
+  /** Pick a dropped or chosen image, then show it locally while it uploads. */
+  async function uploadIcon(file: File) {
+    if (!current) return;
+
     setIconBusy(true);
     setError(null);
     setNotice(null);
+    replaceIconPreview(URL.createObjectURL(file));
+
     try {
       const updated = await adminApi.uploadIcon(current.id, file);
       forgetIcon(updated.id);
-      resetAccessState(updated);
+      applyUpdatedApp(updated);
       setNotice("Icon updated.");
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
+      // Success shows the stored icon; failure falls back to the previous one.
+      replaceIconPreview(null);
       setIconBusy(false);
     }
+  }
+
+  function acceptIconFile(file: File | null) {
+    if (!file) return;
+    if (!isIconFile(file)) {
+      setError("That file is not an image. Use a PNG, JPEG, GIF, WebP, SVG or ICO file.");
+      return;
+    }
+    void uploadIcon(file);
+  }
+
+  const iconDropReady = Boolean(current) && !iconBusy;
+
+  function onIconDragEnter(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    if (!iconDropReady) return;
+    dragDepth.current += 1;
+    setDraggingIcon(true);
+  }
+
+  function onIconDragOver(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = iconDropReady ? "copy" : "none";
+  }
+
+  function onIconDragLeave(event: DragEvent<HTMLDivElement>) {
+    if (!iconDropReady) return;
+    event.preventDefault();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDraggingIcon(false);
+  }
+
+  function onIconDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDraggingIcon(false);
+    if (!iconDropReady) return;
+    acceptIconFile(event.dataTransfer.files[0] ?? null);
   }
 
   async function refetchIcon() {
@@ -130,7 +262,7 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     try {
       const updated = await adminApi.refetchIcon(current.id);
       forgetIcon(updated.id);
-      resetAccessState(updated);
+      applyUpdatedApp(updated);
       setNotice("Favicon fetched from the app's site.");
     } catch (cause) {
       setError(errorMessage(cause));
@@ -139,20 +271,63 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     }
   }
 
-  async function saveUsers() {
+  /** Ruling R6: direct grants save as they are added or removed, like department grants. */
+  async function saveUserGrants(next: Set<string>) {
     if (!current) return;
-    setBusy(true);
+    const previous = selectedUsers;
+
+    setSelectedUsers(next);
+    setAccessBusy(true);
     setError(null);
     setNotice(null);
+
     try {
-      const updated = await adminApi.setAppUsers(current.id, [...selectedUsers]);
-      onChanged(updated);
-      savedAndClose("Saved");
+      const updated = await adminApi.setAppUsers(current.id, [...next]);
+      applyUpdatedApp(updated);
+      showToast("Saved");
     } catch (cause) {
+      setSelectedUsers(previous);
       setError(errorMessage(cause));
     } finally {
-      setBusy(false);
+      setAccessBusy(false);
     }
+  }
+
+  function updateUserGrant(userId: string, granted: boolean) {
+    if (!current || accessBusy) return;
+    const next = new Set(selectedUsers);
+    if (granted) next.add(userId);
+    else next.delete(userId);
+    void saveUserGrants(next);
+  }
+
+  async function saveDepartments(next: Set<string>) {
+    if (!current) return;
+    const previous = selectedDepartments;
+
+    setSelectedDepartments(next);
+    setAccessBusy(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const updated = await adminApi.setAppDepartments(current.id, [...next]);
+      applyUpdatedApp(updated);
+      showToast("Saved");
+    } catch (cause) {
+      setSelectedDepartments(previous);
+      setError(errorMessage(cause));
+    } finally {
+      setAccessBusy(false);
+    }
+  }
+
+  function updateDepartmentGrant(departmentId: string, granted: boolean) {
+    if (!current || accessBusy) return;
+    const next = new Set(selectedDepartments);
+    if (granted) next.add(departmentId);
+    else next.delete(departmentId);
+    void saveDepartments(next);
   }
 
   async function remove() {
@@ -170,16 +345,19 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
     }
   }
 
+  const trimmedName = name.trim();
+  const hasTile = trimmedName.length > 0 || Boolean(storedIcon);
+
   const preview: AppTile = {
     id: current?.id ?? "preview",
-    name: name.trim() || "New app",
+    name: trimmedName || "New app",
     url: url.trim(),
     description: description.trim() || null,
     category: category.trim() || null,
     color: color.trim() || null,
     sortOrder: Number(sortOrder) || 0,
     offlineVisible,
-    iconUrl,
+    iconUrl: storedIcon,
     iconEtag: current?.iconEtag ?? null,
     updatedAt: current?.updatedAt ?? new Date().toISOString(),
   };
@@ -198,10 +376,18 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
       })
       .slice(0, 12) ?? [];
 
+  const dropClassName = [
+    "editor-drop",
+    draggingIcon ? "editor-drop--active" : null,
+    current ? null : "editor-drop--disabled",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <>
       <Drawer
-        title={current ? current.name : "New application"}
+        title={current ? current.name : "New app"}
         subtitle={current ? current.url : "Add a tile to the directory."}
         size="wide"
         onClose={onClose}
@@ -269,8 +455,15 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                 onChange={(event) => setCategory(event.target.value)}
                 placeholder="Finance"
                 maxLength={80}
+                list={categoryOptions.length > 0 ? CATEGORY_LIST_ID : undefined}
+                hint="Pick a category that already exists or type a new one."
               />
             </div>
+            <datalist id={CATEGORY_LIST_ID}>
+              {categoryOptions.map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
 
             <TextField
               label="URL"
@@ -340,41 +533,89 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
             <hr className="admin-divider" />
 
             <div className="admin-preview">
-              <Tile app={preview} onOpen={() => undefined} />
+              {hasTile ? (
+                <Tile app={preview} onOpen={() => undefined} />
+              ) : (
+                <div className="editor-preview" aria-hidden="true">
+                  <span className="editor-preview__glyph">
+                    <GridGlyph />
+                  </span>
+                  <span className="editor-preview__body">
+                    <span className="editor-preview__name">New app</span>
+                    <span className="editor-preview__meta">
+                      Enter a name to preview this tile
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
 
-            {current ? (
-              <div className="admin-stack-sm">
-                <h3 className="admin-section-title">Icon</h3>
-                <div className="admin-inline-hint">
-                  {current.iconEtag
+            <div className="admin-stack-sm">
+              <h3 className="admin-section-title">Icon</h3>
+              <p className="admin-inline-hint">
+                {current
+                  ? current.iconEtag
                     ? `Stored from ${current.iconSource === "favicon" ? "the app's favicon" : "an upload"}.`
-                    : "No icon yet — tiles show a coloured letter mark."}
-                </div>
-                <div className="admin-actions">
-                  <label
-                    className="ad-btn ad-btn--secondary ad-btn--sm"
-                    style={{ cursor: "pointer" }}
+                    : "No icon yet — tiles show a coloured letter mark."
+                  : "Create the app first, then upload an icon or refetch its favicon."}
+              </p>
+
+              <div
+                className={dropClassName}
+                onDragEnter={onIconDragEnter}
+                onDragOver={onIconDragOver}
+                onDragLeave={onIconDragLeave}
+                onDrop={onIconDrop}
+              >
+                <span className="editor-drop__thumb">
+                  {storedIcon ? <img src={storedIcon} alt="" /> : <ImageGlyph />}
+                </span>
+
+                <span className="editor-drop__body">
+                  <span className="editor-drop__title">
+                    {iconBusy
+                      ? "Uploading icon…"
+                      : current
+                        ? "Drop an image here"
+                        : "Save the app to add an icon"}
+                  </span>
+                  <span className="admin-inline-hint">PNG, JPEG, GIF, WebP, SVG or ICO.</span>
+                </span>
+
+                <span className="editor-drop__actions">
+                  <Button
+                    size="sm"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={!current || iconBusy}
                   >
-                    {iconBusy ? "Working…" : "Upload icon"}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/x-icon,image/gif,image/webp,image/svg+xml"
-                      hidden
-                      disabled={iconBusy}
-                      onChange={(event) => {
-                        void onUploadIcon(event.target.files?.[0] ?? null);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                  <Button size="sm" onClick={refetchIcon} disabled={iconBusy}>
-                    Refetch favicon
+                    Upload icon
                   </Button>
+                  {current ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={refetchIcon}
+                      disabled={iconBusy}
+                    >
+                      Refetch favicon
+                    </Button>
+                  ) : null}
                   {iconBusy ? <Spinner label="" /> : null}
-                </div>
+                </span>
               </div>
-            ) : null}
+
+              <input
+                ref={fileInput}
+                type="file"
+                accept={ICON_ACCEPT}
+                hidden
+                disabled={!current || iconBusy}
+                onChange={(event) => {
+                  acceptIconFile(event.target.files?.[0] ?? null);
+                  event.target.value = "";
+                }}
+              />
+            </div>
           </div>
         ) : null}
 
@@ -398,28 +639,15 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                       label={department.name}
                       hint={`${department.userCount} people · ${department.appCount} apps`}
                       checked={selectedDepartments.has(department.id)}
-                      onChange={(checked) => {
-                        const next = new Set(selectedDepartments);
-                        if (checked) next.add(department.id);
-                        else next.delete(department.id);
-                        setSelectedDepartments(next);
-                        if (!current) return;
-                        setBusy(true);
-                        adminApi
-                          .setAppDepartments(current.id, [...next])
-                          .then((updated) => {
-                            setCurrent(updated);
-                            showToast("Saved");
-                            onChanged(updated);
-                          })
-                          .catch((cause) => setError(errorMessage(cause)))
-                          .finally(() => setBusy(false));
-                      }}
+                      disabled={accessBusy}
+                      onChange={(checked) => updateDepartmentGrant(department.id, checked)}
                     />
                   ))
                 )}
               </div>
-              <p className="admin-inline-hint">Changes save automatically.</p>
+              <p className="admin-inline-hint" role="status">
+                {accessBusy ? "Saving access…" : "Changes save automatically."}
+              </p>
             </div>
 
             <hr className="admin-divider" />
@@ -445,13 +673,8 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                         <button
                           type="button"
                           aria-label={`Remove ${userName(id)}`}
-                          onClick={() =>
-                            setSelectedUsers((previous) => {
-                              const next = new Set(previous);
-                              next.delete(id);
-                              return next;
-                            })
-                          }
+                          disabled={accessBusy}
+                          onClick={() => updateUserGrant(id, false)}
                         >
                           ×
                         </button>
@@ -473,24 +696,15 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                   {filteredUsers.length > 0 ? (
                     <div className="admin-checklist">
                       {filteredUsers.map((person: AdminUser) => (
-                        <div
-                          key={person.id}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                            gap: "var(--space-3)",
-                          }}
-                        >
+                        <div key={person.id} className="editor-person">
                           <span>
                             <span className="admin-checkbox__label">{person.name}</span>{" "}
                             <span className="admin-muted-cell admin-mono">{person.email}</span>
                           </span>
                           <Button
                             size="sm"
-                            onClick={() =>
-                              setSelectedUsers((previous) => new Set(previous).add(person.id))
-                            }
+                            disabled={accessBusy}
+                            onClick={() => updateUserGrant(person.id, true)}
                           >
                             Add
                           </Button>
@@ -501,11 +715,9 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
                     <div className="admin-empty-inline">No more matching people.</div>
                   )}
 
-                  <div className="admin-actions">
-                    <Button variant="primary" size="sm" onClick={saveUsers} disabled={busy}>
-                      Save user access
-                    </Button>
-                  </div>
+                  <p className="admin-inline-hint" role="status">
+                    {accessBusy ? "Saving access…" : "Direct grants save automatically."}
+                  </p>
                 </>
               )}
             </div>

@@ -1137,3 +1137,124 @@
   font-size: 12.5px;
   color: var(--color-text-muted);
 }
+
+/* ---------- Task 3: app editor ---------- */
+
+/* Tile preview before the app has a name or an icon: a neutral glyph, never "NA". */
+.editor-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 220px;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor-preview__glyph {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-subtle);
+}
+
+.editor-preview__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-preview__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.editor-preview__meta {
+  font-size: 12px;
+  color: var(--color-text-subtle);
+}
+
+/* Icon area: click target for the picker and a drop zone for an image file. */
+.editor-drop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.editor-drop--active {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.editor-drop--disabled {
+  background: transparent;
+}
+
+.editor-drop__thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-subtle);
+}
+
+.editor-drop__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editor-drop__body {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-drop__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.editor-drop__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Direct-grant candidates: one row per person. */
+.editor-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Chips cannot be removed while a grant save is in flight. */
+.admin-chiprow .admin-chip button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
