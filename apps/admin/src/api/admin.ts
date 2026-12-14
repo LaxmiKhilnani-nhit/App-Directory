@@ -1,9 +1,11 @@
 import type {
   AdminApp,
+  AdminGroup,
   AdminMe,
   AdminUser,
   AuditPage,
   Department,
+  GroupDetail,
   ImportReport,
   Setting,
   Stats,
@@ -124,6 +126,9 @@ export const adminApi = {
     }),
   deleteDepartment: (id: string) =>
     request<void>(`/api/v1/admin/departments/${id}`, { method: "DELETE" }),
+
+  groups: () => request<AdminGroup[]>("/api/v1/admin/groups"),
+  group: (id: string) => request<GroupDetail>(`/api/v1/admin/groups/${id}`),
 
   users: (params: UserQuery = {}) =>
     request<UserPage>(`/api/v1/admin/users${queryString({ ...params })}`),

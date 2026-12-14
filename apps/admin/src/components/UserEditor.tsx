@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Spinner } from "@app-directory/ui";
 import type { AdminUser, Role, UserDetail } from "@app-directory/types";
 import { adminApi, type UserInput, type UserPatch } from "../api/admin";
@@ -35,6 +35,7 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
 
   const apps = useAsync(() => adminApi.apps(), []);
   const departments = useAsync(() => adminApi.departments(), []);
+  const groups = useAsync(() => adminApi.groups(), []);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -63,6 +64,54 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
 
   const creating = !effectiveId;
   const self = Boolean(effectiveId && me?.id === effectiveId);
+
+  /**
+   * Read-only: apps this person can already open through their department or groups.
+   * Direct grants are excluded - the checklist below owns those. Group grants follow the
+   * server's entitlement rule: All Users is retired, auto-department membership comes from
+   * the person's department, and only plain groups use explicit membership.
+   */
+  const alsoAccess = useMemo(() => {
+    const record = detail.data;
+    if (!record || !apps.data || !groups.data) return [];
+    if (record.department && !departments.data) return [];
+
+    const direct = new Set(record.appIds);
+    const userGroups = new Set(record.groupIds);
+    const groupById = new Map(groups.data.map((item) => [item.id, item]));
+    const departmentNames = new Map((departments.data ?? []).map((item) => [item.id, item.name]));
+
+    const rows: Array<{ id: string; name: string; sources: string[] }> = [];
+    for (const app of apps.data) {
+      if (direct.has(app.id)) continue;
+
+      const sources = new Set<string>();
+      if (
+        record.department &&
+        app.departmentIds.some((id) => departmentNames.get(id) === record.department)
+      ) {
+        sources.add(`via ${record.department}`);
+      }
+      for (const groupId of app.groupIds) {
+        const group = groupById.get(groupId);
+        // The server ignores grants to All Users, so it grants this person nothing.
+        if (!group || group.isAllUsers) continue;
+        const member = group.autoDepartment
+          ? Boolean(record.department && record.department === group.autoDepartment)
+          : userGroups.has(groupId);
+        if (member) sources.add(`via group ${group.name}`);
+      }
+
+      if (sources.size > 0) {
+        rows.push({ id: app.id, name: app.name, sources: [...sources] });
+      }
+    }
+
+    return rows.sort((left, right) => left.name.localeCompare(right.name));
+  }, [apps.data, departments.data, detail.data, groups.data]);
+
+  const alsoAccessError =
+    apps.error ?? groups.error ?? (detail.data?.department ? departments.error : null);
 
   function savedAndClose(message: string) {
     showToast(message);
@@ -154,10 +203,10 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
   return (
     <>
       <Drawer
-        title={creating ? "New account" : (detail.data?.name ?? "Account")}
+        title={creating ? "New user" : (detail.data?.name ?? "Account")}
         subtitle={
           creating
-            ? "Accounts are managed here; no directory service is involved."
+            ? "User accounts are managed here; no directory service is involved."
             : `${detail.data?.email ?? ""}${detail.data?.department ? ` · ${detail.data.department}` : ""}`
         }
         size="wide"
@@ -196,7 +245,7 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
                   onClick={saveProfile}
                   disabled={busy || (!creating && !detail.data)}
                 >
-                  {busy ? "Saving…" : creating ? "Create account" : "Save changes"}
+                  {busy ? "Saving…" : creating ? "Create user" : "Save changes"}
                 </Button>
               ) : (
                 <Button variant="primary" onClick={saveAccess} disabled={busy}>
@@ -316,6 +365,46 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
 
         {tab === "access" && effectiveId ? (
           <div className="admin-form-stack">
+            {alsoAccessError ? (
+              <Notice tone="danger">
+                Apps reached through departments or groups could not be worked out:{" "}
+                {alsoAccessError}
+              </Notice>
+            ) : null}
+
+            {alsoAccess.length > 0 ? (
+              <>
+                <div className="admin-stack-sm">
+                  <h3 className="admin-section-title">Also has access via</h3>
+                  <p className="admin-inline-hint">
+                    Apps this person can open without a direct grant, through their department or
+                    groups. Read-only: the grants below do not control these.
+                  </p>
+                  <div className="access-panel">
+                    <div className="access-apps">
+                      {alsoAccess.map((row) => (
+                        <div className="access-app" key={row.id}>
+                          <span className="access-app__name">{row.name}</span>
+                          <span className="access-app__sources">
+                            {row.sources.map((source) => (
+                              <Badge
+                                key={source}
+                                tone={source.startsWith("via group") ? "accent" : "neutral"}
+                              >
+                                {source}
+                              </Badge>
+                            ))}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <hr className="admin-divider" />
+              </>
+            ) : null}
+
             <div className="admin-stack-sm">
               <h3 className="admin-section-title">Direct app grants</h3>
               <p className="admin-inline-hint">
