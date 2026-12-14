@@ -405,7 +405,7 @@ export function Settings() {
           publishedVersion
             ? ""
             : " Set the published version below so clients know what they are installing."
-        }`}
+        } This is applied when you save the settings.`}
         confirmLabel="Enable auto-update"
         tone="primary"
         onCancel={() => setConfirmUpdate(false)}
