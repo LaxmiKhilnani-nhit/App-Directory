@@ -80,10 +80,16 @@ export function Apps() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editor, setEditor] = useState<{ app: AdminApp | null } | null>(null);
 
-  // Any change to the view goes back to the first page.
+  // Filters redefine the list: restart paging and drop selections that are no longer in view.
   useEffect(() => {
     setPage(1);
-  }, [query, status, category, department, sort.key, sort.direction]);
+    setSelected(new Set());
+  }, [query, status, category, department]);
+
+  // Re-sorting keeps the selection, but the first page is where a new order starts.
+  useEffect(() => {
+    setPage(1);
+  }, [sort.key, sort.direction]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -207,12 +213,11 @@ export function Apps() {
 
     setBulkBusy(true);
     setBulkError(null);
+    const updated: AdminApp[] = [];
     try {
-      const updated: AdminApp[] = [];
       for (const app of targets) {
         updated.push(await adminApi.updateApp(app.id, { isEnabled }));
       }
-      patchApps(updated);
       showToast(
         `${isEnabled ? "Enabled" : "Disabled"} ${updated.length} ${
           updated.length === 1 ? "app" : "apps"
@@ -221,6 +226,8 @@ export function Apps() {
     } catch (cause) {
       setBulkError(errorMessage(cause));
     } finally {
+      // Keep the rows that did change in sync even when a later call in the batch fails.
+      patchApps(updated);
       setBulkBusy(false);
     }
   }

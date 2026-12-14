@@ -73,18 +73,14 @@ export function Dashboard() {
             <span className="apps-quick__label">Manage apps</span>
             <span className="apps-quick__hint">Add, edit and enable tiles</span>
           </Link>
-          {isSuper ? (
-            <>
-              <Link to="/users" className="apps-quick__item">
-                <span className="apps-quick__label">Manage users</span>
-                <span className="apps-quick__hint">Accounts, roles and app grants</span>
-              </Link>
-              <Link to="/settings" className="apps-quick__item">
-                <span className="apps-quick__label">Settings</span>
-                <span className="apps-quick__hint">Announcements and sync options</span>
-              </Link>
-            </>
-          ) : null}
+          <Link to="/users" className="apps-quick__item">
+            <span className="apps-quick__label">Manage users</span>
+            <span className="apps-quick__hint">Accounts, roles and app grants</span>
+          </Link>
+          <Link to="/settings" className="apps-quick__item">
+            <span className="apps-quick__label">Settings</span>
+            <span className="apps-quick__hint">Announcements and sync options</span>
+          </Link>
         </div>
       </section>
 
