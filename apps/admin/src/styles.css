@@ -923,3 +923,57 @@
 .admin-field__hint--warning {
   color: var(--color-warning);
 }
+
+/* ---------- Task 1 (fix): dark mode tokens, scoped to the admin SPA ---------- */
+
+/* The desktop client imports packages/ui/src/styles.css too and is still light-only, so the
+   dark token overrides live here rather than in the shared stylesheet. `:root` overrides in
+   this file still cascade to every @app-directory/ui component rendered by the admin app. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-bg: #0b0e14;
+    --color-surface: #141a24;
+    --color-surface-muted: #1d2531;
+    --color-border: #2a3340;
+    --color-border-strong: #3b4655;
+
+    --color-text: #e7ecf4;
+    --color-text-muted: #9aa5b4;
+    --color-text-subtle: #748091;
+
+    --color-accent-hover: #4b84f6;
+    --color-accent-soft: #1b2a45;
+    --color-accent-text: #8fb3ff;
+    --color-danger: #d04a4a;
+    --color-danger-soft: #3a1d1f;
+    --color-danger-text: #f09292;
+    --color-success: #4cb782;
+    --color-success-soft: #14291f;
+    --color-warning: #d9a441;
+    --color-warning-soft: #2d2414;
+    --color-overlay: rgba(0, 0, 0, 0.6);
+
+    --color-sidebar-bg: #070a10;
+    --color-sidebar-text: #aab5c5;
+    --color-sidebar-text-strong: #f4f7fb;
+    --color-sidebar-muted: #6d7889;
+    --color-sidebar-hover: rgba(255, 255, 255, 0.07);
+    --color-sidebar-active: rgba(91, 142, 247, 0.26);
+
+    --color-auth-from: #101a2b;
+    --color-auth-to: #05070b;
+
+    --color-code-bg: #0a0e15;
+    --color-code-text: #c3ccda;
+
+    --color-toast-bg: #0f231a;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
+    --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.55);
+    --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+}
