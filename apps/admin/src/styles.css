@@ -9,8 +9,8 @@
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-5) var(--space-4);
-  background: #10141c;
-  color: #cbd2de;
+  background: var(--color-sidebar-bg);
+  color: var(--color-sidebar-text);
 }
 
 .admin-brand {
@@ -23,7 +23,7 @@
 .admin-brand__name {
   font-size: 14px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-sidebar-text-strong);
   line-height: 1.2;
 }
 
@@ -31,7 +31,7 @@
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #7b8697;
+  color: var(--color-sidebar-muted);
 }
 
 .admin-nav {
@@ -46,19 +46,21 @@
   gap: var(--space-2);
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  color: #cbd2de;
+  color: var(--color-sidebar-text);
   text-decoration: none;
   font-size: 13.5px;
 }
 
 .admin-nav a:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  background: var(--color-sidebar-hover);
+  color: var(--color-sidebar-text-strong);
 }
 
+.admin-nav a.active,
 .admin-nav a[aria-current="page"] {
-  background: rgba(47, 111, 237, 0.22);
-  color: #fff;
+  background: var(--color-sidebar-active);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+  color: var(--color-sidebar-text-strong);
 }
 
 .admin-main {
@@ -70,17 +72,11 @@
 .admin-topbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-5);
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-}
-
-.admin-topbar__title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .admin-user {
@@ -92,7 +88,7 @@
 .admin-user__name {
   font-size: 13.5px;
   font-weight: 500;
-  max-width: 220px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -110,8 +106,12 @@
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 20% 10%, #1b2637 0%, #0d1017 60%);
-  color: #cbd2de;
+  background: radial-gradient(
+    circle at 20% 10%,
+    var(--color-auth-from) 0%,
+    var(--color-auth-to) 60%
+  );
+  color: var(--color-sidebar-text);
 }
 
 .admin-card {
@@ -166,7 +166,11 @@
   display: grid;
   place-items: center;
   padding: var(--space-5);
-  background: radial-gradient(circle at 20% 10%, #1b2637 0%, #0d1017 60%);
+  background: radial-gradient(
+    circle at 20% 10%,
+    var(--color-auth-from) 0%,
+    var(--color-auth-to) 60%
+  );
 }
 
 .admin-login__card {
@@ -174,7 +178,7 @@
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   padding: var(--space-6);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -248,7 +252,7 @@
 
 .admin-notice--danger {
   background: var(--color-danger-soft);
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .admin-notice--success {
@@ -380,7 +384,7 @@
 .admin-thumb--letter {
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--color-on-accent);
   font-size: 13px;
   font-weight: 600;
   border: none;
@@ -405,7 +409,7 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(13, 16, 23, 0.45);
+  background: var(--color-overlay);
   display: flex;
   justify-content: flex-end;
 }
@@ -422,7 +426,7 @@
   background: var(--color-surface);
   display: flex;
   flex-direction: column;
-  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-drawer);
   animation: admin-slide-in 160ms ease-out;
 }
 
@@ -495,7 +499,7 @@
   background: var(--color-surface);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -541,7 +545,7 @@
 }
 
 .admin-tab[aria-selected="true"] {
-  color: var(--color-accent-hover);
+  color: var(--color-accent-text);
   border-bottom-color: var(--color-accent);
 }
 
@@ -618,7 +622,7 @@
 }
 
 .admin-chip button:hover {
-  color: var(--color-danger);
+  color: var(--color-danger-text);
 }
 
 .admin-code {
@@ -634,7 +638,7 @@
 .admin-code__label {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--color-accent-hover);
+  color: var(--color-accent-text);
 }
 
 .admin-code__row {
@@ -659,8 +663,8 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: 11.5px;
-  background: #10141c;
-  color: #cbd2de;
+  background: var(--color-code-bg);
+  color: var(--color-code-text);
   padding: var(--space-3);
   border-radius: var(--radius-sm);
   overflow-x: auto;
@@ -759,10 +763,6 @@
   margin-left: auto;
 }
 
-.admin-user .ad-badge {
-  white-space: nowrap;
-}
-
 @media (max-width: 900px) {
   .admin-shell {
     grid-template-columns: 188px 1fr;
@@ -820,11 +820,11 @@
   gap: var(--space-2);
   padding: 10px 16px;
   border-radius: 999px;
-  background: #10261c;
-  color: #d8f6e4;
+  background: var(--color-toast-bg);
+  color: var(--color-toast-text);
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 10px 30px rgba(12, 28, 20, 0.28);
+  box-shadow: var(--shadow-toast);
   transform: translateX(-50%);
   animation: admin-toast-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -835,13 +835,665 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #35c47b;
-  color: #0b2016;
+  background: var(--color-toast-mark);
+  color: var(--color-toast-mark-text);
   font-size: 11px;
   font-weight: 700;
 }
 
 @keyframes admin-toast-in {
-  from { opacity: 0; transform: translate(-50%, -12px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ---------- Task 1: shell user chip, active nav, login helpers ---------- */
+
+.admin-user__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 280px;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+}
+
+.admin-user__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-notice--inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.admin-field__control {
+  position: relative;
+  display: flex;
+}
+
+.admin-field__control input {
+  width: 100%;
+  padding-right: 60px;
+}
+
+.admin-field__toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-accent-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-field__toggle:hover {
+  background: var(--color-surface-muted);
+}
+
+.admin-field__toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.admin-field__hint--warning {
+  color: var(--color-warning);
+}
+
+/* ---------- Task 1 (fix): dark mode tokens, scoped to the admin SPA ---------- */
+
+/* The desktop client imports packages/ui/src/styles.css too and is still light-only, so the
+   dark token overrides live here rather than in the shared stylesheet. `:root` overrides in
+   this file still cascade to every @app-directory/ui component rendered by the admin app. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-bg: #0b0e14;
+    --color-surface: #141a24;
+    --color-surface-muted: #1d2531;
+    --color-border: #2a3340;
+    --color-border-strong: #3b4655;
+
+    --color-text: #e7ecf4;
+    --color-text-muted: #9aa5b4;
+    --color-text-subtle: #748091;
+
+    --color-accent-hover: #2a63e0;
+    --color-accent-soft: #1b2a45;
+    --color-accent-text: #8fb3ff;
+    --color-danger: #cc4444;
+    --color-danger-soft: #3a1d1f;
+    --color-danger-text: #f09292;
+    --color-success: #4cb782;
+    --color-success-soft: #14291f;
+    --color-warning: #d9a441;
+    --color-warning-soft: #2d2414;
+    --color-overlay: rgba(0, 0, 0, 0.6);
+
+    --color-sidebar-bg: #070a10;
+    --color-sidebar-text: #aab5c5;
+    --color-sidebar-text-strong: #f4f7fb;
+    --color-sidebar-muted: #6d7889;
+    --color-sidebar-hover: rgba(255, 255, 255, 0.07);
+    --color-sidebar-active: rgba(91, 142, 247, 0.26);
+
+    --color-auth-from: #101a2b;
+    --color-auth-to: #05070b;
+
+    --color-code-bg: #0a0e15;
+    --color-code-text: #c3ccda;
+
+    --color-toast-bg: #0f231a;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.6);
+    --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.55);
+    --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ---------- Task 2: dashboard + apps list ---------- */
+
+/* Dashboard quick actions */
+
+.apps-quick__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+}
+
+.apps-quick__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.apps-quick__item:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.apps-quick__item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.apps-quick__label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.apps-quick__hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* Apps list: selection, sorting, URL column, pagination */
+
+.apps-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.apps-check:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.apps-check-cell {
+  width: 36px;
+}
+
+.apps-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.apps-sort:hover {
+  color: var(--color-text);
+}
+
+.apps-sort:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.apps-sort__arrow {
+  font-size: 9px;
+  line-height: 1;
+  color: var(--color-text-subtle);
+}
+
+.apps-sort--active {
+  color: var(--color-accent-text);
+}
+
+.apps-sort--active .apps-sort__arrow {
+  color: var(--color-accent-text);
+}
+
+.apps-url {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.admin-table tbody tr.apps-row--selected {
+  background: color-mix(in srgb, var(--color-accent-soft) 80%, transparent);
+}
+
+.apps-bulkbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.apps-bulkbar__count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-accent-text);
+}
+
+.apps-bulkbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.apps-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.apps-pagination__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.apps-pagination__page {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Task 3: app editor ---------- */
+
+/* Tile preview before the app has a name or an icon: a neutral glyph, never "NA". */
+.editor-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 220px;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.editor-preview__glyph {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-subtle);
+}
+
+.editor-preview__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-preview__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.editor-preview__meta {
+  font-size: 12px;
+  color: var(--color-text-subtle);
+}
+
+/* Icon area: click target for the picker and a drop zone for an image file. */
+.editor-drop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.editor-drop--active {
+  border-style: solid;
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.editor-drop--disabled {
+  background: transparent;
+}
+
+.editor-drop__thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-subtle);
+}
+
+.editor-drop__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editor-drop__body {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-drop__title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.editor-drop__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Direct-grant candidates: one row per person. */
+.editor-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Chips cannot be removed while a grant save is in flight. */
+.admin-chiprow .admin-chip button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- Task 4: departments + users ---------- */
+
+/* Departments: live count under the app checklist, in the create form and the edit drawer. */
+.dept-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* Users: selection column, tinted rows and the bulk toolbar. */
+.users-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.users-check:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.users-check:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.users-check-cell {
+  width: 36px;
+}
+
+.admin-table tbody tr.users-row--selected {
+  background: color-mix(in srgb, var(--color-accent-soft) 80%, transparent);
+}
+
+.users-bulkbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+}
+
+.users-bulkbar__count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-accent-text);
+}
+
+.users-bulkbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Task 5: import + settings ---------- */
+
+/* Import: the picker button, the chosen file name and the template action share one row. */
+.import-actions {
+  flex-wrap: wrap;
+}
+
+/* The generic rule stretches the first action to fill the row; the picker should stay compact. */
+.import-actions > :first-child {
+  flex: 0 0 auto;
+}
+
+.import-file {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.import-file__name {
+  max-width: 240px;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-file__empty {
+  color: var(--color-text-subtle);
+}
+
+/* Settings: a warning that sits under a field, quieter than a page notice. */
+.settings-domain {
+  min-width: 0;
+}
+
+.settings-warning {
+  margin-top: var(--space-2);
+  padding: 7px 10px;
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: 12.5px;
+}
+
+/* ---------- Task 6: audit log ---------- */
+
+/* Active-filter chips sit between the filter row and the table. */
+.audit-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.audit-chips__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* The update preset replaces the action text, so the field reads as fixed rather than editable. */
+.audit-action input:disabled {
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+/* Key-level diff: changed values are tinted so a long payload reads at a glance. */
+.audit-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.audit-diff__table td {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  vertical-align: top;
+}
+
+.audit-diff__key {
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.audit-diff__value {
+  max-width: 380px;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.audit-diff__row--changed td {
+  background: var(--color-accent-soft);
+}
+
+.audit-diff__row--changed .audit-diff__key {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.audit-diff__row--changed .audit-diff__value {
+  color: var(--color-text);
+}
+
+/* ---------- Task 7: effective access ---------- */
+
+/* Read-only derived access: a quiet card above the grant controls it summarises. */
+.access-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.access-rows,
+.access-apps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.access-row,
+.access-app {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13px;
+  min-width: 0;
+}
+
+/* App rows carry badges, which may wrap under a long name. */
+.access-app {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.access-row__label,
+.access-app__name {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.access-row__meta {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.access-app__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.access-total {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.access-total strong {
+  color: var(--color-accent-text);
+  font-size: 15px;
 }
