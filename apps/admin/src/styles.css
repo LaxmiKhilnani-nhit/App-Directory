@@ -1429,3 +1429,71 @@
 .audit-diff__row--changed .audit-diff__value {
   color: var(--color-text);
 }
+
+/* ---------- Task 7: effective access ---------- */
+
+/* Read-only derived access: a quiet card above the grant controls it summarises. */
+.access-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+
+.access-rows,
+.access-apps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.access-row,
+.access-app {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 13px;
+  min-width: 0;
+}
+
+/* App rows carry badges, which may wrap under a long name. */
+.access-app {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.access-row__label,
+.access-app__name {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.access-row__meta {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.access-app__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.access-total {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.access-total strong {
+  color: var(--color-accent-text);
+  font-size: 15px;
+}

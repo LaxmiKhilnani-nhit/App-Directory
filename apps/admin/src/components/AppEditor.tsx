@@ -109,12 +109,49 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
   );
   // Read-only: the editor needs the existing categories for its suggestions.
   const existingApps = useAsync(() => adminApi.apps(), []);
+  // Read-only: effective access also needs the group list and, for granted groups, members.
+  const groups = useAsync(() => adminApi.groups(), []);
+  const grantedGroupKey = useMemo(
+    () => [...(current?.groupIds ?? [])].sort().join(","),
+    [current?.groupIds],
+  );
+  const groupDetails = useAsync(
+    () => Promise.all((current?.groupIds ?? []).map((id) => adminApi.group(id))),
+    [grantedGroupKey],
+  );
 
   const iconUrl = useIconUrl(current?.id, current?.iconEtag);
   const storedIcon = iconPreview ?? iconUrl;
 
   const userName = (id: string) =>
     users.data?.users.find((person) => person.id === id)?.name ?? id.slice(0, 8);
+
+  const grantedDepartments = useMemo(
+    () => (departments.data ?? []).filter((item) => current?.departmentIds.includes(item.id)),
+    [current?.departmentIds, departments.data],
+  );
+  const grantedGroups = useMemo(
+    () => (groups.data ?? []).filter((item) => current?.groupIds.includes(item.id)),
+    [current?.groupIds, groups.data],
+  );
+
+  /** Read-only union: direct grants, everyone in a granted department, members of granted groups. */
+  const effectiveCount = useMemo(() => {
+    if (!current) return 0;
+    const people = new Set(current.userIds);
+    const departmentNames = new Set(grantedDepartments.map((item) => item.name));
+    for (const person of users.data?.users ?? []) {
+      if (person.department && departmentNames.has(person.department)) people.add(person.id);
+    }
+    for (const detail of groupDetails.data ?? []) {
+      for (const id of detail.userIds) people.add(id);
+    }
+    return people.size;
+  }, [current, grantedDepartments, groupDetails.data, users.data]);
+
+  const effectiveLoading =
+    groups.loading || groupDetails.loading || departments.loading || users.loading;
+  const effectiveError = groups.error ?? groupDetails.error ?? departments.error ?? users.error;
 
   /** Swap the object URL behind the local icon preview, revoking the previous one. */
   function replaceIconPreview(url: string | null) {
@@ -699,6 +736,71 @@ export function AppEditor({ app, onClose, onChanged }: AppEditorProps) {
 
         {tab === "access" && current ? (
           <div className="admin-form-stack">
+            <div className="admin-stack-sm">
+              <h3 className="admin-section-title">Effective access</h3>
+              <p className="admin-inline-hint">
+                Who can see this app right now, including everyone reached through its departments
+                and groups. Read-only: it is derived from the grants below and nothing here is
+                saved.
+              </p>
+
+              {effectiveError ? (
+                <Notice tone="danger">
+                  Effective access could not be worked out: {effectiveError}
+                </Notice>
+              ) : effectiveLoading ? (
+                <Spinner label="Working out who can see this app…" />
+              ) : (
+                <div className="access-panel">
+                  <div className="access-rows">
+                    {current.userIds.length > 0 ? (
+                      <div className="access-row">
+                        <span className="access-row__label">Direct users</span>
+                        <span className="access-row__meta">
+                          {current.userIds.length}{" "}
+                          {current.userIds.length === 1 ? "person" : "people"}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    {grantedDepartments.map((department) => (
+                      <div className="access-row" key={`department-${department.id}`}>
+                        <span className="access-row__label">{department.name}</span>
+                        <span className="access-row__meta">
+                          {department.userCount}{" "}
+                          {department.userCount === 1 ? "person" : "people"}
+                        </span>
+                      </div>
+                    ))}
+
+                    {grantedGroups.map((group) => (
+                      <div className="access-row" key={`group-${group.id}`}>
+                        <span className="access-row__label">{group.name}</span>
+                        <span className="access-row__meta">
+                          {group.memberCount} {group.memberCount === 1 ? "member" : "members"}
+                        </span>
+                      </div>
+                    ))}
+
+                    {current.userIds.length === 0 &&
+                    grantedDepartments.length === 0 &&
+                    grantedGroups.length === 0 ? (
+                      <span className="admin-inline-hint">
+                        No direct, department or group grants yet.
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <p className="access-total">
+                    <strong>{effectiveCount}</strong>{" "}
+                    {effectiveCount === 1 ? "person can" : "people can"} see this app
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <hr className="admin-divider" />
+
             <div className="admin-stack-sm">
               <h3 className="admin-section-title">Departments with access</h3>
               <p className="admin-inline-hint">
