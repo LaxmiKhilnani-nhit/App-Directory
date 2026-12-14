@@ -154,10 +154,10 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
   return (
     <>
       <Drawer
-        title={creating ? "New account" : (detail.data?.name ?? "Account")}
+        title={creating ? "New user" : (detail.data?.name ?? "Account")}
         subtitle={
           creating
-            ? "Accounts are managed here; no directory service is involved."
+            ? "User accounts are managed here; no directory service is involved."
             : `${detail.data?.email ?? ""}${detail.data?.department ? ` · ${detail.data.department}` : ""}`
         }
         size="wide"
@@ -196,7 +196,7 @@ export function UserEditor({ userId, onClose, onChanged, onDeleted }: UserEditor
                   onClick={saveProfile}
                   disabled={busy || (!creating && !detail.data)}
                 >
-                  {busy ? "Saving…" : creating ? "Create account" : "Save changes"}
+                  {busy ? "Saving…" : creating ? "Create user" : "Save changes"}
                 </Button>
               ) : (
                 <Button variant="primary" onClick={saveAccess} disabled={busy}>
