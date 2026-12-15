@@ -25,3 +25,5 @@ services:
       # Portable Windows client, served at /download/app-directory.exe. Place the .exe in
       # the repo's release/ folder; no image rebuild is needed to publish a new client.
       - ../release:/app/client:ro
+      # Installer script, served at /download/install-app-directory.bat (shared as a link).
+      - ../scripts:/app/scripts:ro
