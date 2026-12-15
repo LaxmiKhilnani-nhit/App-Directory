@@ -49,6 +49,9 @@ export function Shell() {
           <a href="/download/app-directory.exe" className="admin-nav__download">
             Download client
           </a>
+          <a href="/download/install-app-directory.bat" className="admin-nav__download">
+            Download installer
+          </a>
         </nav>
       </aside>
       <div className="admin-main">

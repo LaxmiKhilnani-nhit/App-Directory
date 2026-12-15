@@ -22,6 +22,10 @@ pub fn router(state: AppState) -> Router<AppState> {
     Router::new()
         .merge(health::router())
         .route("/download/app-directory.exe", get(download::get))
+        .route(
+            "/download/install-app-directory.bat",
+            get(download::installer),
+        )
         .merge(admin::router(state))
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
